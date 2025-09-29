@@ -1,0 +1,27 @@
+{
+  "name": "whisper-ui",
+  "version": "1.0.0",
+  "description": "Whisper Transcription UI with Supabase integration",
+  "main": "app.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "dev": "tsc --watch",
+    "clean": "rm -f app.js app.js.map",
+    "rebuild": "npm run clean && npm run build",
+    "start": "python server.py"
+  },
+  "keywords": [
+    "whisper",
+    "transcription",
+    "typescript",
+    "tailwind",
+    "supabase"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {}
+}

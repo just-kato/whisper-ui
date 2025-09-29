@@ -9,3 +9,18 @@ thumbs.db
 .DS_Store
 .idea
 
+# Environment variables
+.env
+.env.local
+
+# Node
+node_modules/
+*.log
+
+# Build output
+app.js
+app.js.map
+
+# Supabase
+.supabase/
+
