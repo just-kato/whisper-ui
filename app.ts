@@ -145,16 +145,16 @@ class TextFormatter {
 }
 
 class WhisperUI {
-    // Auth elements
-    private authModal: HTMLElement;
-    private appContainer: HTMLElement;
-    private loginForm: HTMLFormElement;
-    private signupForm: HTMLFormElement;
-    private loginTab: HTMLButtonElement;
-    private signupTab: HTMLButtonElement;
-    private authError: HTMLElement;
-    private userEmail: HTMLElement;
-    private logoutBtn: HTMLButtonElement;
+    // Auth elements (optional for now)
+    private authModal?: HTMLElement;
+    private appContainer?: HTMLElement;
+    private loginForm?: HTMLFormElement;
+    private signupForm?: HTMLFormElement;
+    private loginTab?: HTMLButtonElement;
+    private signupTab?: HTMLButtonElement;
+    private authError?: HTMLElement;
+    private userEmail?: HTMLElement;
+    private logoutBtn?: HTMLButtonElement;
     private currentUser: any = null;
 
     private dropzone: HTMLElement;
@@ -232,10 +232,12 @@ class WhisperUI {
         this.results = document.getElementById('results')!;
         this.transcriptionText = document.getElementById('transcriptionText')!;
         this.transcriptionName = document.getElementById('transcriptionName') as HTMLInputElement;
+        this.transcriptionTags = document.getElementById('transcriptionTags') as HTMLInputElement;
         this.detectedLang = document.getElementById('detectedLang')!;
         this.error = document.getElementById('error')!;
         this.errorText = document.getElementById('errorText')!;
         this.copyBtn = document.getElementById('copyBtn') as HTMLButtonElement;
+        this.downloadBtn = document.getElementById('downloadBtn') as HTMLButtonElement;
         this.saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
         this.modelSize = document.getElementById('modelSize') as HTMLSelectElement;
         this.language = document.getElementById('language') as HTMLSelectElement;
@@ -325,6 +327,11 @@ class WhisperUI {
         // Copy button
         this.copyBtn.addEventListener('click', () => {
             this.copyToClipboard(this.transcriptionText.textContent || '');
+        });
+
+        // Download button
+        this.downloadBtn.addEventListener('click', () => {
+            this.downloadTranscription();
         });
 
         // Save button
@@ -553,6 +560,25 @@ class WhisperUI {
         }
     }
 
+    private downloadTranscription(): void {
+        if (!this.transcriptionText.textContent) return;
+
+        const text = this.transcriptionText.textContent;
+        const name = this.transcriptionName.value.trim() || 'transcription';
+        const filename = `${name}.txt`;
+
+        // Create blob and download
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
     private async saveTranscription(): Promise<void> {
         if (!this.currentTranscription) return;
 
@@ -561,6 +587,12 @@ class WhisperUI {
             alert('Please enter a name for this transcription');
             return;
         }
+
+        // Parse tags from comma-separated input
+        const tagsInput = this.transcriptionTags.value.trim();
+        const tags = tagsInput
+            ? tagsInput.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0)
+            : [];
 
         this.saveBtn.disabled = true;
         this.saveBtn.textContent = 'Saving...';
@@ -572,7 +604,8 @@ class WhisperUI {
                 formatted_text: this.transcriptionText.textContent || '',
                 language: this.currentTranscription.language,
                 model_used: this.modelSize.value,
-                file_name: this.selectedFile?.name || this.currentYoutubeUrl || 'unknown'
+                file_name: this.selectedFile?.name || this.currentYoutubeUrl || 'unknown',
+                tags: tags
             });
 
             this.saveBtn.textContent = 'Saved!';
@@ -615,25 +648,33 @@ class WhisperUI {
             const date = new Date(t.created_at).toLocaleDateString('en-US', {
                 year: 'numeric',
                 month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
+                day: 'numeric'
             });
 
-            const preview = t.formatted_text.substring(0, 150) + (t.formatted_text.length > 150 ? '...' : '');
+            const preview = t.formatted_text.substring(0, 100) + (t.formatted_text.length > 100 ? '...' : '');
+
+            // Render tags as pill badges
+            const tagsHtml = t.tags && t.tags.length > 0
+                ? `<div class="flex flex-wrap gap-2 mt-3">
+                    ${t.tags.map(tag => `
+                        <span class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full">${this.escapeHtml(tag)}</span>
+                    `).join('')}
+                   </div>`
+                : '';
 
             return `
-                <div class="bg-gray-700 rounded-lg p-6 hover:bg-gray-650 transition-colors cursor-pointer" data-id="${t.id}">
-                    <div class="flex justify-between items-start mb-2">
-                        <h3 class="text-xl font-semibold">${this.escapeHtml(t.name)}</h3>
-                        <span class="text-xs text-gray-400">${date}</span>
+                <div class="bg-gray-700 rounded-lg p-6 hover:bg-gray-600 transition-all cursor-pointer shadow-lg hover:shadow-xl" data-id="${t.id}">
+                    <div class="flex justify-between items-start mb-3">
+                        <h3 class="text-lg font-bold line-clamp-1">${this.escapeHtml(t.name)}</h3>
+                        <span class="text-xs text-gray-400 whitespace-nowrap ml-2">${date}</span>
                     </div>
-                    <p class="text-gray-300 text-sm mb-3">${this.escapeHtml(preview)}</p>
-                    <div class="flex gap-3 text-xs text-gray-400">
-                        <span>📁 ${this.escapeHtml(t.file_name)}</span>
+                    <p class="text-gray-300 text-sm mb-3 line-clamp-3">${this.escapeHtml(preview)}</p>
+                    <div class="flex flex-wrap gap-2 text-xs text-gray-400 mb-2">
                         <span>🌍 ${t.language.toUpperCase()}</span>
+                        <span>•</span>
                         <span>🤖 ${t.model_used}</span>
                     </div>
+                    ${tagsHtml}
                 </div>
             `;
         }).join('');
