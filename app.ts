@@ -273,10 +273,72 @@ class WhisperUI {
         this.youtubeInfo = document.getElementById('youtubeInfo')!;
         this.youtubeTitle = document.getElementById('youtubeTitle')!;
 
+        // Auth elements
+        this.authModal = document.getElementById('authModal') as HTMLElement;
+        this.appContainer = document.getElementById('appContainer') as HTMLElement;
+        this.loginForm = document.getElementById('loginForm') as HTMLFormElement;
+        this.signupForm = document.getElementById('signupForm') as HTMLFormElement;
+        this.loginTab = document.getElementById('loginTab') as HTMLButtonElement;
+        this.signupTab = document.getElementById('signupTab') as HTMLButtonElement;
+        this.authError = document.getElementById('authError') as HTMLElement;
+        this.userEmail = document.getElementById('userEmail') as HTMLElement;
+        this.logoutBtn = document.getElementById('logoutBtn') as HTMLButtonElement;
+
+        this.initializeAuth();
         this.initializeEventListeners();
     }
 
+    private async initializeAuth(): Promise<void> {
+        // Check if user is already logged in
+        try {
+            const user = await this.supabase.getCurrentUser();
+            if (user) {
+                this.currentUser = user;
+                this.showApp();
+            } else {
+                this.showAuthModal();
+            }
+        } catch (err) {
+            console.log('No user logged in');
+            this.showAuthModal();
+        }
+
+        // Listen for auth state changes
+        this.supabase.onAuthStateChange((user: any) => {
+            this.currentUser = user;
+            if (user) {
+                this.showApp();
+            } else {
+                this.showAuthModal();
+            }
+        });
+    }
+
+    private showAuthModal(): void {
+        this.authModal!.classList.remove('hidden');
+        this.appContainer!.classList.add('hidden');
+    }
+
+    private showApp(): void {
+        this.authModal!.classList.add('hidden');
+        this.appContainer!.classList.remove('hidden');
+        if (this.currentUser?.email) {
+            this.userEmail!.textContent = this.currentUser.email;
+        }
+    }
+
     private initializeEventListeners(): void {
+        // Auth tabs
+        this.loginTab!.addEventListener('click', () => this.switchToLogin());
+        this.signupTab!.addEventListener('click', () => this.switchToSignup());
+
+        // Auth forms
+        this.loginForm!.addEventListener('submit', (e) => this.handleLogin(e));
+        this.signupForm!.addEventListener('submit', (e) => this.handleSignup(e));
+
+        // Logout
+        this.logoutBtn!.addEventListener('click', () => this.handleLogout());
+
         // Navigation
         this.newTranscriptionBtn.addEventListener('click', () => this.showTranscriptionView());
         this.dashboardBtn.addEventListener('click', () => this.showDashboardView());
@@ -711,6 +773,78 @@ class WhisperUI {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
+    }
+
+    // Auth methods
+    private switchToLogin(): void {
+        this.loginForm!.classList.remove('hidden');
+        this.signupForm!.classList.add('hidden');
+        this.loginTab!.classList.add('bg-blue-600');
+        this.loginTab!.classList.remove('bg-gray-700');
+        this.signupTab!.classList.remove('bg-blue-600');
+        this.signupTab!.classList.add('bg-gray-700');
+        this.authError!.classList.add('hidden');
+    }
+
+    private switchToSignup(): void {
+        this.signupForm!.classList.remove('hidden');
+        this.loginForm!.classList.add('hidden');
+        this.signupTab!.classList.add('bg-blue-600');
+        this.signupTab!.classList.remove('bg-gray-700');
+        this.loginTab!.classList.remove('bg-blue-600');
+        this.loginTab!.classList.add('bg-gray-700');
+        this.authError!.classList.add('hidden');
+    }
+
+    private async handleLogin(e: Event): Promise<void> {
+        e.preventDefault();
+        this.authError!.classList.add('hidden');
+
+        const email = (document.getElementById('loginEmail') as HTMLInputElement).value;
+        const password = (document.getElementById('loginPassword') as HTMLInputElement).value;
+
+        try {
+            await this.supabase.signIn(email, password);
+            // Auth state change will trigger showApp()
+        } catch (err) {
+            this.authError!.textContent = err instanceof Error ? err.message : 'Login failed';
+            this.authError!.classList.remove('hidden');
+        }
+    }
+
+    private async handleSignup(e: Event): Promise<void> {
+        e.preventDefault();
+        this.authError!.classList.add('hidden');
+
+        const email = (document.getElementById('signupEmail') as HTMLInputElement).value;
+        const password = (document.getElementById('signupPassword') as HTMLInputElement).value;
+        const confirmPassword = (document.getElementById('signupPasswordConfirm') as HTMLInputElement).value;
+
+        if (password !== confirmPassword) {
+            this.authError!.textContent = 'Passwords do not match';
+            this.authError!.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            await this.supabase.signUp(email, password);
+            this.authError!.textContent = 'Account created! Please check your email to confirm.';
+            this.authError!.classList.remove('hidden');
+            this.authError!.classList.remove('bg-red-900/50', 'border-red-700');
+            this.authError!.classList.add('bg-green-900/50', 'border-green-700');
+        } catch (err) {
+            this.authError!.textContent = err instanceof Error ? err.message : 'Signup failed';
+            this.authError!.classList.remove('hidden');
+        }
+    }
+
+    private async handleLogout(): Promise<void> {
+        try {
+            await this.supabase.signOut();
+            // Auth state change will trigger showAuthModal()
+        } catch (err) {
+            alert('Logout failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
+        }
     }
 }
 
